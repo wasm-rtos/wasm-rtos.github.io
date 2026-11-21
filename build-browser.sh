@@ -9,6 +9,7 @@ OUTPUT_JS="os/wasm-rtos.js"
 OUTPUT_WASM="os/wasm-rtos.wasm"
 WASM_RTOS_DIR="os/wasm-rtos"
 VM_SOURCE_DIR="$WASM_RTOS_DIR/vm/source"
+HW_DIR="$WASM_RTOS_DIR/hw"
 
 if ! command -v "$EMCC_BIN" >/dev/null 2>&1; then
     echo "FAIL Emscripten compiler not found: $EMCC_BIN"
@@ -43,6 +44,16 @@ if [ "${#kernel_sources[@]}" -eq 0 ]; then
     exit 1
 fi
 
+# The devices (the kernel's hw/ submodule).
+hw_sources=()
+while IFS= read -r hw_source; do
+    hw_sources+=("$hw_source")
+done < <(find "$HW_DIR" -maxdepth 1 -type f -name '*.c' -print | sort)
+if [ "${#hw_sources[@]}" -eq 0 ]; then
+    echo "FAIL no device C sources found in $HW_DIR"
+    exit 1
+fi
+
 vm_sources=()
 while IFS= read -r vm_source; do
     vm_sources+=("$vm_source")
@@ -65,10 +76,12 @@ rm -f "$OUTPUT_JS" "$OUTPUT_WASM"
     -D_GNU_SOURCE \
     -I. \
     -I"$WASM_RTOS_DIR" \
+    -I"$VM_SOURCE_DIR" \
     -include os/chip_heap.h \
     os/main.c \
     os/chip_heap.c \
     "${kernel_sources[@]}" \
+    "${hw_sources[@]}" \
     "${vm_sources[@]}" \
     -sWASM=1 \
     -sALLOW_MEMORY_GROWTH=1 \

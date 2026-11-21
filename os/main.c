@@ -48,7 +48,7 @@
 #define BROWSER_MAX_TASKS 64U
 /* Pins GPIO0..GPIO7 of the simulated board. */
 #define BROWSER_GPIO_PINS 8U
-/* Displays a device profile may have (OS_DISPLAY_MAX). */
+/* Displays a device profile may have (HW_DISPLAY_MAX). */
 #define BROWSER_DISPLAYS 2U
 
 /*
@@ -70,9 +70,9 @@ static OsStatus browser_gpio_configure(void* context, uint32_t pin, uint32_t fla
         return OS_STATUS_INVALID_ARGUMENT;
     }
     g_board.flags[pin] = flags;
-    if ((flags & OS_GPIO_OUTPUT) != 0U)
+    if ((flags & HW_GPIO_OUTPUT) != 0U)
     {
-        g_board.driven[pin] = (flags & OS_GPIO_INIT_HIGH) != 0U ? 1U : 0U;
+        g_board.driven[pin] = (flags & HW_GPIO_INIT_HIGH) != 0U ? 1U : 0U;
     }
     return OS_STATUS_OK;
 }
@@ -93,7 +93,7 @@ static uint8_t browser_gpio_level(uint32_t pin)
 {
     uint32_t flags = g_board.flags[pin];
 
-    if ((flags & OS_GPIO_OUTPUT) != 0U && !((flags & OS_GPIO_OPEN_DRAIN) != 0U && g_board.driven[pin]))
+    if ((flags & HW_GPIO_OUTPUT) != 0U && !((flags & HW_GPIO_OPEN_DRAIN) != 0U && g_board.driven[pin]))
     {
         return g_board.driven[pin];
     }
@@ -101,7 +101,7 @@ static uint8_t browser_gpio_level(uint32_t pin)
     {
         return 0U;
     }
-    return (flags & (OS_GPIO_PULL_UP | OS_GPIO_OPEN_DRAIN)) != 0U ? 1U : 0U;
+    return (flags & (HW_GPIO_PULL_UP | HW_GPIO_OPEN_DRAIN)) != 0U ? 1U : 0U;
 }
 
 static OsStatus browser_gpio_read(void* context, uint32_t pin, uint8_t* out_level)
@@ -115,7 +115,7 @@ static OsStatus browser_gpio_read(void* context, uint32_t pin, uint8_t* out_leve
     return OS_STATUS_OK;
 }
 
-static const OsGpioPort g_browser_gpio_port =
+static const HwGpioPort g_browser_gpio_port =
 {
     NULL, browser_gpio_configure, browser_gpio_write, browser_gpio_read
 };
@@ -131,7 +131,7 @@ static OsStatus browser_gpio_start(int fresh)
     {
         memset(&g_board, 0, sizeof(g_board));
     }
-    return os_gpio_port_set(&g_browser_gpio_port);
+    return hw_gpio_port_set(&g_browser_gpio_port);
 }
 
 /*
@@ -155,13 +155,13 @@ static void browser_display_put(BrowserDisplay* display, uint32_t index, uint32_
 {
     uint8_t* out = display->rgba + index * 4U;
 
-    if (format == OS_DISPLAY_MONO1)
+    if (format == HW_DISPLAY_MONO1)
     {
         out[0] = pixel ? display->lit[0] : 0U;
         out[1] = pixel ? display->lit[1] : 0U;
         out[2] = pixel ? display->lit[2] : 0U;
     }
-    else if (format == OS_DISPLAY_RGB565)
+    else if (format == HW_DISPLAY_RGB565)
     {
         /* Widen 5 and 6 bits to 8 so white stays white. */
         uint32_t red = (pixel >> 11U) & 0x1FU;
@@ -185,7 +185,7 @@ static OsStatus browser_display_write(void* context, uint32_t number, uint32_t x
 {
     BrowserDisplay* display = number < BROWSER_DISPLAYS ? &g_displays[number] : NULL;
     const uint8_t* bytes = (const uint8_t*)pixels;
-    uint32_t row_bytes = format == OS_DISPLAY_MONO1 ? (width + 7U) / 8U : 0U;
+    uint32_t row_bytes = format == HW_DISPLAY_MONO1 ? (width + 7U) / 8U : 0U;
     uint32_t row;
     uint32_t column;
     (void)context;
@@ -200,11 +200,11 @@ static OsStatus browser_display_write(void* context, uint32_t number, uint32_t x
         for (column = 0U; column < width; ++column)
         {
             uint32_t pixel;
-            if (format == OS_DISPLAY_MONO1)
+            if (format == HW_DISPLAY_MONO1)
             {
                 pixel = (bytes[row * row_bytes + column / 8U] >> (7U - column % 8U)) & 1U;
             }
-            else if (format == OS_DISPLAY_RGB565)
+            else if (format == HW_DISPLAY_RGB565)
             {
                 const uint8_t* p = bytes + (row * width + column) * 2U;
                 pixel = (uint32_t)p[0] | ((uint32_t)p[1] << 8U);
@@ -255,7 +255,7 @@ static OsStatus browser_display_set_brightness(void* context, uint32_t number, u
     return OS_STATUS_OK;
 }
 
-static const OsDisplayPort g_browser_display_port =
+static const HwDisplayPort g_browser_display_port =
 {
     NULL, browser_display_write, browser_display_fill, NULL, browser_display_set_brightness
 };
@@ -343,7 +343,7 @@ typedef struct BrowserWire
     uint8_t last_background;
 } BrowserWire;
 
-/* By bus kind (OS_BUS_I2C, OS_BUS_SPI) and bus number. */
+/* By bus kind (HW_BUS_I2C, HW_BUS_SPI) and bus number. */
 static BrowserWire g_wire[3][2];
 
 static OsStatus browser_wire_start(uint32_t kind, uint32_t bus, double microseconds)
@@ -368,7 +368,7 @@ static void browser_wire_end(uint32_t kind, uint32_t bus)
     if (bus < 2U && g_wire[kind][bus].pending)
     {
         g_wire[kind][bus].pending = 0U;
-        os_bus_complete(kind, bus, OS_STATUS_OK);
+        hw_bus_complete(kind, bus, OS_STATUS_OK);
     }
 }
 
@@ -376,13 +376,13 @@ static void browser_wire_end(uint32_t kind, uint32_t bus)
 static void browser_i2c_finish(void* context, uint32_t bus)
 {
     (void)context;
-    browser_wire_end(OS_BUS_I2C, bus);
+    browser_wire_end(HW_BUS_I2C, bus);
 }
 
 static void browser_spi_finish(void* context, uint32_t bus)
 {
     (void)context;
-    browser_wire_end(OS_BUS_SPI, bus);
+    browser_wire_end(HW_BUS_SPI, bus);
 }
 
 /* End the transfers whose time is up; milliseconds until the next one ends, or -1 when none is left. */
@@ -393,7 +393,7 @@ static double browser_wire_poll(void)
     uint32_t kind;
     uint32_t bus;
 
-    for (kind = OS_BUS_I2C; kind <= OS_BUS_SPI; ++kind)
+    for (kind = HW_BUS_I2C; kind <= HW_BUS_SPI; ++kind)
     {
         for (bus = 0U; bus < 2U; ++bus)
         {
@@ -437,7 +437,7 @@ static uint16_t browser_lm75_temperature(const BrowserLm75* sensor)
 }
 
 static OsStatus browser_i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
-                                        const OsI2cOp* ops, uint32_t count)
+                                        const HwI2cOp* ops, uint32_t count)
 {
     BrowserChip* chip = browser_i2c_chip(bus, address);
     uint32_t index;
@@ -451,11 +451,11 @@ static OsStatus browser_i2c_transaction(void* context, uint32_t bus, uint32_t ad
     for (index = 0U; index < count; ++index)
     {
         BrowserLm75* sensor = &chip->as.lm75;
-        const OsI2cOp* op = &ops[index];
+        const HwI2cOp* op = &ops[index];
         uint32_t byte;
 
         /* A write sets the pointer, then fills the register it points at, high byte first. */
-        if (op->kind == OS_I2C_WRITE && op->length > 0U)
+        if (op->kind == HW_I2C_WRITE && op->length > 0U)
         {
             sensor->pointer = op->data[0] & 0x03U;
             if (sensor->pointer == 1U && op->length > 1U)
@@ -467,7 +467,7 @@ static OsStatus browser_i2c_transaction(void* context, uint32_t bus, uint32_t ad
                 sensor->registers[sensor->pointer] = (uint16_t)((op->data[1] << 8U) | op->data[2]);
             }
         }
-        else if (op->kind == OS_I2C_READ)
+        else if (op->kind == HW_I2C_READ)
         {
             uint16_t value = sensor->pointer == 0U ? browser_lm75_temperature(sensor)
                            : sensor->pointer == 1U ? (uint16_t)(sensor->config << 8U)
@@ -485,11 +485,11 @@ static OsStatus browser_i2c_transaction(void* context, uint32_t bus, uint32_t ad
         {
             bytes += ops[index].length;
         }
-        return browser_wire_start(OS_BUS_I2C, bus, (9.0 * bytes + 2.0) * 1e6 / (frequency_hz != 0U ? frequency_hz : 100000U));
+        return browser_wire_start(HW_BUS_I2C, bus, (9.0 * bytes + 2.0) * 1e6 / (frequency_hz != 0U ? frequency_hz : 100000U));
     }
 }
 
-static const OsI2cPort g_browser_i2c_port = { NULL, browser_i2c_transaction, browser_i2c_finish };
+static const HwI2cPort g_browser_i2c_port = { NULL, browser_i2c_transaction, browser_i2c_finish };
 
 /* One pixel of RAMWR, after the controller's address mode (MADCTL) and inversion. */
 static void browser_gc9a01_pixel(BrowserGc9a01* panel, uint16_t color)
@@ -527,7 +527,7 @@ static void browser_gc9a01_pixel(BrowserGc9a01* panel, uint16_t color)
         {
             shown = (uint16_t)(((shown & 0x1FU) << 11U) | (shown & 0x07E0U) | (shown >> 11U));
         }
-        browser_display_put(&panel->screen, y * width + x, OS_DISPLAY_RGB565, shown);
+        browser_display_put(&panel->screen, y * width + x, HW_DISPLAY_RGB565, shown);
         panel->screen.dirty = 1U;
     }
     /* The window fills left to right, top to bottom, and wraps. */
@@ -598,7 +598,7 @@ static void browser_gc9a01_byte(BrowserGc9a01* panel, uint8_t byte, uint8_t data
 }
 
 static OsStatus browser_spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
-                                        const OsSpiOp* ops, uint32_t count)
+                                        const HwSpiOp* ops, uint32_t count)
 {
     uint32_t chip_index;
     (void)context;
@@ -616,7 +616,7 @@ static OsStatus browser_spi_transaction(void* context, uint32_t bus, uint32_t mo
         }
         for (index = 0U; index < count; ++index)
         {
-            const OsSpiOp* op = &ops[index];
+            const HwSpiOp* op = &ops[index];
             uint8_t data = browser_gpio_level(chip->as.gc9a01.dc_pin);
             uint32_t byte;
             if (op->write == NULL)
@@ -635,7 +635,7 @@ static OsStatus browser_spi_transaction(void* context, uint32_t bus, uint32_t mo
         double microseconds = 0.0;
         for (index = 0U; index < count; ++index)
         {
-            if (ops[index].kind == OS_SPI_DELAY_US)
+            if (ops[index].kind == HW_SPI_DELAY_US)
             {
                 microseconds += ops[index].length;
                 continue;
@@ -646,11 +646,11 @@ static OsStatus browser_spi_transaction(void* context, uint32_t bus, uint32_t mo
             }
             microseconds += 8.0 * ops[index].length * 1e6 / (frequency_hz != 0U ? frequency_hz : 1000000U);
         }
-        return browser_wire_start(OS_BUS_SPI, bus, microseconds);
+        return browser_wire_start(HW_BUS_SPI, bus, microseconds);
     }
 }
 
-static const OsSpiPort g_browser_spi_port = { NULL, browser_spi_transaction, browser_spi_finish };
+static const HwSpiPort g_browser_spi_port = { NULL, browser_spi_transaction, browser_spi_finish };
 
 /*
  * The bus analyzer: the last transactions with their program, device, the
@@ -682,7 +682,7 @@ typedef struct BrowserBusEvent
 static BrowserBusEvent g_bus_events[BROWSER_BUS_EVENTS];
 static uint32_t g_bus_next_sequence = 1U;
 
-static void browser_bus_trace(void* context, const OsBusTrace* trace)
+static void browser_bus_trace(void* context, const HwBusTrace* trace)
 {
     BrowserBusEvent* event = &g_bus_events[(g_bus_next_sequence - 1U) % BROWSER_BUS_EVENTS];
     uint32_t out_count = 0U;
@@ -700,7 +700,7 @@ static void browser_bus_trace(void* context, const OsBusTrace* trace)
     event->status = (int32_t)trace->status;
     event->frequency_hz = trace->frequency_hz;
     event->ops = trace->count;
-    if (trace->bus < 2U && (trace->kind == OS_BUS_I2C || trace->kind == OS_BUS_SPI))
+    if (trace->bus < 2U && (trace->kind == HW_BUS_I2C || trace->kind == HW_BUS_SPI))
     {
         event->wire_us = (uint32_t)(g_wire[trace->kind][trace->bus].last_us + 0.5);
         event->background = g_wire[trace->kind][trace->bus].last_background;
@@ -716,17 +716,17 @@ static void browser_bus_trace(void* context, const OsBusTrace* trace)
         uint32_t length = 0U;
         uint32_t byte;
 
-        if (trace->kind == OS_BUS_I2C)
+        if (trace->kind == HW_BUS_I2C)
         {
-            const OsI2cOp* op = &((const OsI2cOp*)trace->ops)[index];
+            const HwI2cOp* op = &((const HwI2cOp*)trace->ops)[index];
             length = op->length;
-            out = op->kind == OS_I2C_WRITE ? op->data : NULL;
-            in = op->kind == OS_I2C_READ ? op->data : NULL;
+            out = op->kind == HW_I2C_WRITE ? op->data : NULL;
+            in = op->kind == HW_I2C_READ ? op->data : NULL;
         }
         else
         {
-            const OsSpiOp* op = &((const OsSpiOp*)trace->ops)[index];
-            length = op->kind == OS_SPI_DELAY_US ? 0U : op->length;
+            const HwSpiOp* op = &((const HwSpiOp*)trace->ops)[index];
+            length = op->kind == HW_SPI_DELAY_US ? 0U : op->length;
             out = op->write;
             in = op->read;
         }
@@ -1611,19 +1611,19 @@ static OsStatus browser_kernel_start(int fresh)
     }
     if (status == OS_STATUS_OK)
     {
-        status = os_display_port_set(&g_browser_display_port);
+        status = hw_display_port_set(&g_browser_display_port);
     }
     if (status == OS_STATUS_OK)
     {
-        status = os_i2c_port_set(&g_browser_i2c_port);
+        status = hw_i2c_port_set(&g_browser_i2c_port);
     }
     if (status == OS_STATUS_OK)
     {
-        status = os_spi_port_set(&g_browser_spi_port);
+        status = hw_spi_port_set(&g_browser_spi_port);
     }
     if (status == OS_STATUS_OK)
     {
-        os_bus_trace_set(browser_bus_trace, NULL);
+        hw_bus_trace_set(browser_bus_trace, NULL);
     }
     if (status != OS_STATUS_OK)
     {
@@ -1718,7 +1718,7 @@ static OsStatus browser_system_find(void* context, const char* task_name, const 
 EMSCRIPTEN_KEEPALIVE
 int browser_system_sleep(uint32_t* out)
 {
-    OsGpioWake wake[4];
+    HwGpioWake wake[4];
     uint32_t total = 0U;
     uint32_t pins;
     uint32_t index;
@@ -1730,7 +1730,7 @@ int browser_system_sleep(uint32_t* out)
         return (int)OS_STATUS_ERROR;
     }
     out[1] = os_get_next_wakeup_ms();
-    pins = os_gpio_wake_pins(wake, 4U);
+    pins = hw_gpio_wake_pins(wake, 4U);
     browser_system_reset_js();
     status = os_system_save(browser_system_write, &total);
     if (status != OS_STATUS_OK)
@@ -1826,7 +1826,7 @@ int browser_system_restore(uint32_t slept_ms, uint32_t wake_pin, uint32_t wake_e
     }
     if (wake_pin != 0xffffffffU)
     {
-        os_gpio_edge(wake_pin, wake_edge);
+        hw_gpio_edge(wake_pin, wake_edge);
     }
     return (int)OS_STATUS_OK;
 }
@@ -2058,11 +2058,11 @@ int browser_runtime_get_page_stats(uint32_t* out)
 EMSCRIPTEN_KEEPALIVE
 int browser_gpio_add_pin(const char* name, uint32_t pin, uint32_t capabilities, uint32_t options)
 {
-    OsStatus status = pin < BROWSER_GPIO_PINS ? os_gpio_add_pin(name, pin, capabilities, options)
+    OsStatus status = pin < BROWSER_GPIO_PINS ? hw_gpio_add_pin(name, pin, capabilities, options)
                                               : OS_STATUS_INVALID_ARGUMENT;
     if (status != OS_STATUS_OK)
     {
-        browser_set_error("os_gpio_add_pin", status);
+        browser_set_error("hw_gpio_add_pin", status);
     }
     return (int)status;
 }
@@ -2075,7 +2075,7 @@ EMSCRIPTEN_KEEPALIVE
 int browser_display_add(const char* name, uint32_t number, uint32_t width, uint32_t height, uint32_t shape,
                         uint32_t format, uint32_t formats, uint32_t dpi, uint32_t brightness, uint32_t lit)
 {
-    OsDisplayInfo info;
+    HwDisplayInfo info;
     BrowserDisplay* display = number < BROWSER_DISPLAYS ? &g_displays[number] : NULL;
     OsStatus status;
 
@@ -2095,10 +2095,10 @@ int browser_display_add(const char* name, uint32_t number, uint32_t width, uint3
     info.brightness = (uint8_t)brightness;
     /* The panel keeps power through a sleep, and so its picture (docs/decisions.md, 1). */
     info.keeps_image = 1U;
-    status = os_display_add(name, number, &info);
+    status = hw_display_add(name, number, &info);
     if (status != OS_STATUS_OK)
     {
-        browser_set_error("os_display_add", status);
+        browser_set_error("hw_display_add", status);
         return (int)status;
     }
     if (display->rgba != NULL && display->width == width && display->height == height)
@@ -2160,7 +2160,7 @@ uint32_t browser_display_get_brightness(uint32_t number)
 EMSCRIPTEN_KEEPALIVE
 uint32_t browser_display_get_owner(uint32_t number)
 {
-    return os_display_get_owner(number);
+    return hw_display_get_owner(number);
 }
 
 /* An input device of the device profile; timings in milliseconds. */
@@ -2169,7 +2169,7 @@ int browser_input_add(const char* name, uint32_t number, uint32_t kind, uint32_t
                       uint32_t steps_per_turn, uint32_t long_press_ms, uint32_t repeat_delay_ms,
                       uint32_t repeat_interval_ms)
 {
-    OsInputInfo info;
+    HwInputInfo info;
     OsStatus status;
 
     memset(&info, 0, sizeof(info));
@@ -2180,10 +2180,10 @@ int browser_input_add(const char* name, uint32_t number, uint32_t kind, uint32_t
     info.long_press_ms = (uint16_t)long_press_ms;
     info.repeat_delay_ms = (uint16_t)repeat_delay_ms;
     info.repeat_interval_ms = (uint16_t)repeat_interval_ms;
-    status = os_input_add(name, number, &info);
+    status = hw_input_add(name, number, &info);
     if (status != OS_STATUS_OK)
     {
-        browser_set_error("os_input_add", status);
+        browser_set_error("hw_input_add", status);
     }
     return (int)status;
 }
@@ -2191,40 +2191,40 @@ int browser_input_add(const char* name, uint32_t number, uint32_t kind, uint32_t
 EMSCRIPTEN_KEEPALIVE
 int browser_input_key(uint32_t number, uint32_t code, uint32_t down)
 {
-    return (int)os_input_key(number, code, down ? 1U : 0U);
+    return (int)hw_input_key(number, code, down ? 1U : 0U);
 }
 
 EMSCRIPTEN_KEEPALIVE
 int browser_input_rotate(uint32_t number, uint32_t code, int32_t steps)
 {
-    return (int)os_input_rotate(number, code, steps);
+    return (int)hw_input_rotate(number, code, steps);
 }
 
 EMSCRIPTEN_KEEPALIVE
 int browser_input_touch(uint32_t number, uint32_t contact, uint32_t phase, uint32_t x, uint32_t y)
 {
-    return (int)os_input_touch(number, contact, phase, x, y);
+    return (int)hw_input_touch(number, contact, phase, x, y);
 }
 
 EMSCRIPTEN_KEEPALIVE
 int browser_input_text(uint32_t number, uint32_t code_point)
 {
-    return (int)os_input_text(number, code_point);
+    return (int)hw_input_text(number, code_point);
 }
 
 EMSCRIPTEN_KEEPALIVE
 uint32_t browser_input_get_owner(uint32_t number)
 {
-    return os_input_get_owner(number);
+    return hw_input_get_owner(number);
 }
 
 EMSCRIPTEN_KEEPALIVE
 int browser_i2c_add_bus(const char* name, uint32_t bus, uint32_t frequency_hz)
 {
-    OsStatus status = os_i2c_add_bus(name, bus, frequency_hz);
+    OsStatus status = hw_i2c_add_bus(name, bus, frequency_hz);
     if (status != OS_STATUS_OK)
     {
-        browser_set_error("os_i2c_add_bus", status);
+        browser_set_error("hw_i2c_add_bus", status);
     }
     return (int)status;
 }
@@ -2232,10 +2232,10 @@ int browser_i2c_add_bus(const char* name, uint32_t bus, uint32_t frequency_hz)
 EMSCRIPTEN_KEEPALIVE
 int browser_spi_add_bus(const char* name, uint32_t bus, uint32_t max_hz)
 {
-    OsStatus status = os_spi_add_bus(name, bus, max_hz);
+    OsStatus status = hw_spi_add_bus(name, bus, max_hz);
     if (status != OS_STATUS_OK)
     {
-        browser_set_error("os_spi_add_bus", status);
+        browser_set_error("hw_spi_add_bus", status);
     }
     return (int)status;
 }
@@ -2371,7 +2371,7 @@ uint32_t browser_bus_event_size(void)
 EMSCRIPTEN_KEEPALIVE
 uint32_t browser_gpio_get_owner(uint32_t pin)
 {
-    return os_gpio_get_owner(pin);
+    return hw_gpio_get_owner(pin);
 }
 
 /* The level a part on the page sees on a pin. */
@@ -2395,9 +2395,9 @@ void browser_gpio_ground(uint32_t pin, uint32_t grounded)
     before = browser_gpio_level(pin);
     g_board.grounded[pin] = grounded ? 1U : 0U;
     after = browser_gpio_level(pin);
-    if (before != after && (g_board.flags[pin] & (OS_GPIO_EDGE_RISING | OS_GPIO_EDGE_FALLING)) != 0U)
+    if (before != after && (g_board.flags[pin] & (HW_GPIO_EDGE_RISING | HW_GPIO_EDGE_FALLING)) != 0U)
     {
-        os_gpio_edge(pin, after ? OS_GPIO_EDGE_RISING : OS_GPIO_EDGE_FALLING);
+        hw_gpio_edge(pin, after ? HW_GPIO_EDGE_RISING : HW_GPIO_EDGE_FALLING);
     }
 }
 
