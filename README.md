@@ -49,26 +49,14 @@ The runtime's GPIO port reports what programs drive and what the parts do;
 its display port paints into framebuffers the page shows; the page reports
 bezel turns, button presses and touches to the kernel's input devices.
 
-`examples/` holds programs that appear under `/sd/examples` on every start:
-
-- `tour.wasm` runs on every board with an LED and a button: it sums its
-  own file, computes, pages 256 KB of memory, blinks the LED on time,
-  starts itself as a child and waits for the button, printing only what
-  must be the same everywhere. On the ESP32 chip and on a real ESP32 it
-  prints the same lines; with a board connected, **Run on both** starts it
-  here and on the board at once and compares them.
-
-- `watchface.wasm` runs on every profile: it asks the display for its size,
-  shape and format and uses whatever inputs the device has.
-- `i2cscan.wasm` lists the devices on an I2C bus.
-- `thermodial.wasm` reads the LM75 over I2C and draws on the GC9A01 with
-  its own SPI driver, a tenth of the screen per transfer.
-- `sketch.wasm` is an Arduino sketch built with the kernel's Arduino core
-  (`arduino/build.sh`): the LED blinks, the button counts presses through
-  an interrupt, the LM75 is read with `Wire`.
-
-Rebuild one with `clang --target=wasm32-wasip1 --sysroot=<wasi-sysroot>
--Ios/wasm-rtos/include -O2 -o examples/<name>.wasm examples/<name>.c`.
+The programs under `/sd/examples` on every start come from
+[wasm-rtos-examples](https://github.com/wasm-rtos/wasm-rtos-examples#the-simulators-programs),
+the `examples` submodule (its `simulator/` folder), where they are built
+and run in CI: `tour.wasm` prints only what must be the same on every
+board, so with a board connected **Run on both** starts it here and on the
+board at once and compares them; `watchface.wasm` runs on every profile;
+`i2cscan.wasm`, `thermodial.wasm` and the Arduino `sketch.wasm` use the dev
+board's buses.
 
 Selecting a program in Tasks shows it in the Inspector: its name from its
 metadata, state, memory by kind (linear memory, stack and how much of it was

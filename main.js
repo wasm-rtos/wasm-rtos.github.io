@@ -1820,12 +1820,13 @@ async function restoreSavedFiles() {
 }
 
 // Example programs appear under /sd/examples on every start; they are not saved with the user's files.
+// They come from wasm-rtos-examples, the examples submodule (its simulator/ folder).
 const EXAMPLES = ['watchface.wasm', 'i2cscan.wasm', 'thermodial.wasm', 'sketch.wasm', 'tour.wasm'];
 
 async function addExamples() {
   for (const name of EXAMPLES) {
     try {
-      const response = await fetch(`examples/${name}`);
+      const response = await fetch(`examples/simulator/${name}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       writeStoreFile(`${FS_ROOT}/examples/${name}`, new Uint8Array(await response.arrayBuffer()));
     } catch (error) {
