@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **On the kernel of parts** (wasm-rtos-vm decision 35, the kernel's
+  decision 23): the simulator starts the kernel with a list of parts (the
+  interpreter's fast loop and paging, the kernel's objects, processes and
+  WASI, the page's clock, output, files, pins, display, I2C and SPI ports,
+  the bus analyzer and the chip's page stores) and attaches the device
+  profile's pins, displays, inputs and buses as parts after every start.
+  Results are the one set of codes of every brick (0 or `-WM_E...`); the
+  build follows the kernel's layout (`source/`, `include/`, and the
+  `hw/` and `vm/` submodules). On the kernel 48ba296: one TLB and the
+  engine's cleanup.
+
 ## 1.0.0 — 2026-11-13
 
 The first release of the simulator at <https://wasm-rtos.github.io>.

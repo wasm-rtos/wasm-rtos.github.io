@@ -8,8 +8,11 @@ EMCC_BIN="${EMCC:-emcc}"
 OUTPUT_JS="os/wasm-rtos.js"
 OUTPUT_WASM="os/wasm-rtos.wasm"
 WASM_RTOS_DIR="os/wasm-rtos"
-VM_SOURCE_DIR="$WASM_RTOS_DIR/vm/source"
+KERNEL_SOURCE_DIR="$WASM_RTOS_DIR/source"
+VM_DIR="$WASM_RTOS_DIR/vm"
+VM_SOURCE_DIR="$VM_DIR/source"
 HW_DIR="$WASM_RTOS_DIR/hw"
+HW_SOURCE_DIR="$HW_DIR/source"
 
 if ! command -v "$EMCC_BIN" >/dev/null 2>&1; then
     echo "FAIL Emscripten compiler not found: $EMCC_BIN"
@@ -18,8 +21,10 @@ fi
 
 required_files=(
     "os/main.c"
-    "$WASM_RTOS_DIR/os.c"
-    "$WASM_RTOS_DIR/os.h"
+    "$KERNEL_SOURCE_DIR/os.c"
+    "$WASM_RTOS_DIR/include/wasm-rtos/os.h"
+    "$VM_DIR/include/wm.h"
+    "$HW_DIR/include/hw.h"
 )
 
 for required_file in "${required_files[@]}"; do
@@ -38,9 +43,9 @@ fi
 kernel_sources=()
 while IFS= read -r kernel_source; do
     kernel_sources+=("$kernel_source")
-done < <(find "$WASM_RTOS_DIR" -maxdepth 1 -type f -name '*.c' -print | sort)
+done < <(find "$KERNEL_SOURCE_DIR" -maxdepth 1 -type f -name '*.c' -print | sort)
 if [ "${#kernel_sources[@]}" -eq 0 ]; then
-    echo "FAIL no kernel C sources found in $WASM_RTOS_DIR"
+    echo "FAIL no kernel C sources found in $KERNEL_SOURCE_DIR"
     exit 1
 fi
 
@@ -48,9 +53,9 @@ fi
 hw_sources=()
 while IFS= read -r hw_source; do
     hw_sources+=("$hw_source")
-done < <(find "$HW_DIR" -maxdepth 1 -type f -name '*.c' -print | sort)
+done < <(find "$HW_SOURCE_DIR" -maxdepth 1 -type f -name '*.c' -print | sort)
 if [ "${#hw_sources[@]}" -eq 0 ]; then
-    echo "FAIL no device C sources found in $HW_DIR"
+    echo "FAIL no device C sources found in $HW_SOURCE_DIR"
     exit 1
 fi
 
@@ -75,8 +80,11 @@ rm -f "$OUTPUT_JS" "$OUTPUT_WASM"
     -Wextra \
     -D_GNU_SOURCE \
     -I. \
-    -I"$WASM_RTOS_DIR" \
-    -I"$VM_SOURCE_DIR" \
+    -I"$WASM_RTOS_DIR/include" \
+    -I"$HW_DIR/include" \
+    -I"$VM_DIR/include" \
+    -I"$KERNEL_SOURCE_DIR" \
+    -I"$HW_SOURCE_DIR" \
     -include os/chip_heap.h \
     os/main.c \
     os/chip_heap.c \

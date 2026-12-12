@@ -48,8 +48,9 @@ jobs:
           git submodule update --init --remote --recursive
           git submodule status --recursive
 
-          test -f os/wasm-rtos/os.c
-          test -f os/wasm-rtos/vm/source/wm.h
+          test -f os/wasm-rtos/source/os.c
+          test -f os/wasm-rtos/vm/include/wm.h
+          test -f os/wasm-rtos/hw/include/hw.h
 
           echo "wasm-rtos commit: $(git -C os/wasm-rtos rev-parse HEAD)"
           echo "vm commit: $(git -C os/wasm-rtos/vm rev-parse HEAD)"
