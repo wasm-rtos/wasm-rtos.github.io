@@ -12,6 +12,9 @@
   build follows the kernel's layout (`source/`, `include/`, and the
   `hw/` and `vm/` submodules). On the kernel 48ba296: one TLB and the
   engine's cleanup.
+- **The examples come from wasm-rtos-examples**, the `examples` submodule
+  (its `simulator/` folder), as every example of the project does; the
+  page fetches them from there.
 
 ## 1.0.0 — 2026-11-13
 

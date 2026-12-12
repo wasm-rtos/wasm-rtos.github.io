@@ -45,8 +45,8 @@ jobs:
       - name: Update wasm-rtos and nested vm submodules
         run: |
           git submodule sync --recursive
-          git submodule update --init --remote --recursive
-          git submodule status --recursive
+          git submodule update --init --remote --recursive os/wasm-rtos
+          git submodule status --recursive os/wasm-rtos
 
           test -f os/wasm-rtos/source/os.c
           test -f os/wasm-rtos/vm/include/wm.h
