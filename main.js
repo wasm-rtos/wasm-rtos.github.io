@@ -61,7 +61,8 @@ const CPU_NODE_ID = 'cpu';
 const FS_ROOT = '/sd';
 const FS_TYPE_FILE = 1;
 const FS_TYPE_DIRECTORY = 2;
-const OS_STATUS_END_OF_DIRECTORY = 29;
+// A listing past its last entry: -WM_ENOTFOUND (results are 0 or -WM_E..., one set for every brick).
+const FS_END_OF_DIRECTORY = -6;
 const FS_NAME_BUFFER_SIZE = 256;
 
 const statusIcons = {
@@ -1284,7 +1285,8 @@ function formatCpuTime(milliseconds) {
 const BUS_MAX_ROWS = 400;
 const OS_BUS_I2C = 1;
 const OS_BUS_NO_CS = 0xffffffff;
-const BUS_STATUS_NAMES = { 0: 'ok', 9: 'unsupported', 14: 'timeout', 30: 'NACK', 31: 'bus error' };
+// -WM_EUNSUPPORTED, -WM_ETIMEOUT, -WM_ENACK, -WM_EBUS
+const BUS_STATUS_NAMES = { 0: 'ok', [-13]: 'unsupported', [-7]: 'timeout', [-23]: 'NACK', [-24]: 'bus error' };
 const GC9A01_COMMANDS = {
   0x01: 'SWRESET', 0x10: 'SLPIN', 0x11: 'SLPOUT', 0x20: 'INVOFF', 0x21: 'INVON', 0x28: 'DISPOFF', 0x29: 'DISPON',
   0x2a: 'CASET', 0x2b: 'RASET', 0x2c: 'RAMWR', 0x36: 'MADCTL', 0x3a: 'COLMOD', 0x3c: 'RAMWRC'
@@ -1453,8 +1455,8 @@ function listDirectory(directory) {
         [directory, index, namePointer, FS_NAME_BUFFER_SIZE]
       );
       if (type < 0) {
-        if (-type === OS_STATUS_END_OF_DIRECTORY) break;
-        throw new Error(`Cannot list ${directory} (status ${-type})`);
+        if (type === FS_END_OF_DIRECTORY) break;
+        throw new Error(`Cannot list ${directory} (status ${type})`);
       }
       const name = runtime.UTF8ToString(namePointer);
       const path = joinPath(directory, name);

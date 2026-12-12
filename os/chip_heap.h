@@ -22,11 +22,15 @@ int chip_heap_set(const uint32_t* sizes, uint32_t count);
 /* Per region: [free, largest free block, size]; returns the number of regions. */
 uint32_t chip_heap_stats(uint32_t* out, uint32_t max_regions);
 
+/*
+ * Names, not calls: a structure's member named free (a loader's, a port's)
+ * is renamed with its calls, as the whole build sees this header.
+ */
 #ifndef BROWSER_CHIP_HEAP_IMPLEMENTATION
-#define malloc(size) chip_malloc(size)
-#define calloc(count, size) chip_calloc((count), (size))
-#define realloc(pointer, size) chip_realloc((pointer), (size))
-#define free(pointer) chip_free(pointer)
+#define malloc chip_malloc
+#define calloc chip_calloc
+#define realloc chip_realloc
+#define free chip_free
 #endif
 
 #endif
