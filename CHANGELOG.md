@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+- **On the interpreter's tape** (wasm-rtos-vm decision 73): programs run in
+  the loop that translates them as they load. The pins', displays' and
+  buses' ports and the slots of the page stores are objects now, a call a
+  bus transaction. The programs do as before and take less of the browser's
+  time. A system put to sleep by an earlier version does not wake: the
+  device starts afresh. On the kernel 7681100.
 - **On the kernel of parts** (wasm-rtos-vm decision 35, the kernel's
   decision 23): the simulator starts the kernel with a list of parts (the
-  interpreter's fast loop and paging, the kernel's objects, processes and
+  interpreter's loop and paging, the kernel's objects, processes and
   WASI, the page's clock, output, files, pins, display, I2C and SPI ports,
   the bus analyzer and the chip's page stores) and attaches the device
   profile's pins, displays, inputs and buses as parts after every start.

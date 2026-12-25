@@ -62,9 +62,13 @@ static struct
     uint8_t grounded[BROWSER_GPIO_PINS];
 } g_board;
 
-static int browser_gpio_configure(void* context, uint32_t pin, uint32_t flags)
+/* The ports are objects (the engine's wm.h, WmObject): a method reads its arguments from args, as hw.h lists them. */
+static int64_t browser_gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t pin = args[0];
+    uint32_t flags = args[1];
+    (void)self;
+    (void)method;
     if (pin >= BROWSER_GPIO_PINS)
     {
         return -WM_EINVAL;
@@ -77,14 +81,16 @@ static int browser_gpio_configure(void* context, uint32_t pin, uint32_t flags)
     return 0;
 }
 
-static int browser_gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t browser_gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t pin = args[0];
+    (void)self;
+    (void)method;
     if (pin >= BROWSER_GPIO_PINS)
     {
         return -WM_EINVAL;
     }
-    g_board.driven[pin] = level ? 1U : 0U;
+    g_board.driven[pin] = args[1] ? 1U : 0U;
     return 0;
 }
 
@@ -104,21 +110,15 @@ static uint8_t browser_gpio_level(uint32_t pin)
     return (flags & (HW_GPIO_PULL_UP | HW_GPIO_OPEN_DRAIN)) != 0U ? 1U : 0U;
 }
 
-static int browser_gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t browser_gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    if (pin >= BROWSER_GPIO_PINS)
-    {
-        return -WM_EINVAL;
-    }
-    *out_level = browser_gpio_level(pin);
-    return 0;
+    (void)self;
+    (void)method;
+    return args[0] < BROWSER_GPIO_PINS ? browser_gpio_level(args[0]) : -WM_EINVAL;
 }
 
-static const HwGpioPort g_browser_gpio_port =
-{
-    &hw_gpio_port, NULL, browser_gpio_configure, browser_gpio_write, browser_gpio_read
-};
+static const WmMethodCall g_browser_gpio_calls[] = { browser_gpio_configure, browser_gpio_write, browser_gpio_read };
+static const WmObject g_browser_gpio_port = { &hw_gpio_port, g_browser_gpio_calls };
 
 /*
  * The page registers the pins of its device profile (browser_gpio_add_pin).
@@ -179,16 +179,20 @@ static void browser_display_put(BrowserDisplay* display, uint32_t index, uint32_
     out[3] = 255U;
 }
 
-static int browser_display_write(void* context, uint32_t number, uint32_t x, uint32_t y, uint32_t width,
-                                      uint32_t height, uint32_t format, const void* pixels, uint32_t size)
+static int64_t browser_display_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    BrowserDisplay* display = number < BROWSER_DISPLAYS ? &g_displays[number] : NULL;
-    const uint8_t* bytes = (const uint8_t*)pixels;
+    BrowserDisplay* display = args[0] < BROWSER_DISPLAYS ? &g_displays[args[0]] : NULL;
+    uint32_t x = args[1];
+    uint32_t y = args[2];
+    uint32_t width = args[3];
+    uint32_t height = args[4];
+    uint32_t format = args[5];
+    const uint8_t* bytes = (const uint8_t*)wm_args_pointer(args + 6);
     uint32_t row_bytes = format == HW_DISPLAY_MONO1 ? (width + 7U) / 8U : 0U;
     uint32_t row;
     uint32_t column;
-    (void)context;
-    (void)size;
+    (void)self;
+    (void)method;
 
     if (display == NULL || display->rgba == NULL)
     {
@@ -220,13 +224,19 @@ static int browser_display_write(void* context, uint32_t number, uint32_t x, uin
     return 0;
 }
 
-static int browser_display_fill(void* context, uint32_t number, uint32_t x, uint32_t y, uint32_t width,
-                                     uint32_t height, uint32_t format, uint32_t color)
+static int64_t browser_display_fill(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    BrowserDisplay* display = number < BROWSER_DISPLAYS ? &g_displays[number] : NULL;
+    BrowserDisplay* display = args[0] < BROWSER_DISPLAYS ? &g_displays[args[0]] : NULL;
+    uint32_t x = args[1];
+    uint32_t y = args[2];
+    uint32_t width = args[3];
+    uint32_t height = args[4];
+    uint32_t format = args[5];
+    uint32_t color = args[6];
     uint32_t row;
     uint32_t column;
-    (void)context;
+    (void)self;
+    (void)method;
 
     if (display == NULL || display->rgba == NULL)
     {
@@ -243,21 +253,23 @@ static int browser_display_fill(void* context, uint32_t number, uint32_t x, uint
     return 0;
 }
 
-static int browser_display_set_brightness(void* context, uint32_t number, uint8_t level)
+static int64_t browser_display_set_brightness(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    if (number >= BROWSER_DISPLAYS)
+    (void)self;
+    (void)method;
+    if (args[0] >= BROWSER_DISPLAYS)
     {
         return -WM_EINVAL;
     }
-    g_displays[number].brightness = level;
+    g_displays[args[0]].brightness = (uint8_t)args[1];
     return 0;
 }
 
-static const HwDisplayPort g_browser_display_port =
+static const WmMethodCall g_browser_display_calls[] =
 {
-    &hw_display_port, NULL, browser_display_write, browser_display_fill, NULL, browser_display_set_brightness
+    browser_display_write, browser_display_fill, NULL, browser_display_set_brightness
 };
+static const WmObject g_browser_display_port = { &hw_display_port, g_browser_display_calls };
 
 static void browser_display_free_all(void)
 {
@@ -372,16 +384,20 @@ static void browser_wire_end(uint32_t kind, uint32_t bus)
 }
 
 /* The kernel needs the transfer over now (a pause, a kill): it is. */
-static void browser_i2c_finish(void* context, uint32_t bus)
+static int64_t browser_i2c_finish(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    browser_wire_end(HW_BUS_I2C, bus);
+    (void)self;
+    (void)method;
+    browser_wire_end(HW_BUS_I2C, args[0]);
+    return 0;
 }
 
-static void browser_spi_finish(void* context, uint32_t bus)
+static int64_t browser_spi_finish(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    browser_wire_end(HW_BUS_SPI, bus);
+    (void)self;
+    (void)method;
+    browser_wire_end(HW_BUS_SPI, args[0]);
+    return 0;
 }
 
 /* End the transfers whose time is up; milliseconds until the next one ends, or -1 when none is left. */
@@ -435,13 +451,16 @@ static uint16_t browser_lm75_temperature(const BrowserLm75* sensor)
     return (uint16_t)((uint32_t)eighths << 5U);
 }
 
-static int browser_i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
-                                        const HwI2cOp* ops, uint32_t count)
+static int64_t browser_i2c_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    BrowserChip* chip = browser_i2c_chip(bus, address);
+    uint32_t bus = args[0];
+    uint32_t frequency_hz = args[2];
+    uint32_t count = args[3];
+    const HwI2cOp* ops = (const HwI2cOp*)wm_args_pointer(args + 4);
+    BrowserChip* chip = browser_i2c_chip(bus, args[1]);
     uint32_t index;
-    (void)context;
-    (void)frequency_hz;
+    (void)self;
+    (void)method;
 
     if (chip == NULL)
     {
@@ -488,7 +507,8 @@ static int browser_i2c_transaction(void* context, uint32_t bus, uint32_t address
     }
 }
 
-static const HwI2cPort g_browser_i2c_port = { &hw_i2c_port, NULL, browser_i2c_transaction, browser_i2c_finish };
+static const WmMethodCall g_browser_i2c_calls[] = { browser_i2c_transaction, browser_i2c_finish };
+static const WmObject g_browser_i2c_port = { &hw_i2c_port, g_browser_i2c_calls };
 
 /* One pixel of RAMWR, after the controller's address mode (MADCTL) and inversion. */
 static void browser_gc9a01_pixel(BrowserGc9a01* panel, uint16_t color)
@@ -596,12 +616,15 @@ static void browser_gc9a01_byte(BrowserGc9a01* panel, uint8_t byte, uint8_t data
     }
 }
 
-static int browser_spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
-                                        const HwSpiOp* ops, uint32_t count)
+static int64_t browser_spi_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    uint32_t bus = args[0];
+    uint32_t frequency_hz = args[2];
+    uint32_t count = args[3];
+    const HwSpiOp* ops = (const HwSpiOp*)wm_args_pointer(args + 4);
     uint32_t chip_index;
-    (void)context;
-    (void)mode;
+    (void)self;
+    (void)method;
 
     for (chip_index = 0U; chip_index < BROWSER_CHIPS; ++chip_index)
     {
@@ -649,7 +672,8 @@ static int browser_spi_transaction(void* context, uint32_t bus, uint32_t mode, u
     }
 }
 
-static const HwSpiPort g_browser_spi_port = { &hw_spi_port, NULL, browser_spi_transaction, browser_spi_finish };
+static const WmMethodCall g_browser_spi_calls[] = { browser_spi_transaction, browser_spi_finish };
+static const WmObject g_browser_spi_port = { &hw_spi_port, g_browser_spi_calls };
 
 /*
  * The bus analyzer: the last transactions with their program, device, the
@@ -796,6 +820,7 @@ EM_JS(void, browser_page_clear_js, (void), {
 
 typedef struct BrowserStore
 {
+    WmObject io; /* its slots; first, so that a method finds its store */
     OsPageStore store;
     uint32_t index;
     uint32_t write_us;
@@ -818,20 +843,24 @@ static void browser_page_owe(uint32_t us)
     }
 }
 
-static int browser_page_write(void* context, uint32_t slot, const void* frame)
+static int64_t browser_page_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    BrowserStore* store = (BrowserStore*)context;
+    const BrowserStore* store = (const BrowserStore*)self;
+    (void)method;
     browser_page_owe(store->write_us);
-    browser_page_write_js(store->index, slot, frame, BROWSER_FRAME_SIZE);
+    browser_page_write_js(store->index, args[0], wm_args_pointer(args + 1), BROWSER_FRAME_SIZE);
     return 0;
 }
 
-static int browser_page_read(void* context, uint32_t slot, void* frame)
+static int64_t browser_page_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    BrowserStore* store = (BrowserStore*)context;
+    const BrowserStore* store = (const BrowserStore*)self;
+    (void)method;
     browser_page_owe(store->read_us);
-    return browser_page_read_js(store->index, slot, frame, BROWSER_FRAME_SIZE) == 0 ? 0 : -WM_EIO;
+    return browser_page_read_js(store->index, args[0], wm_args_pointer(args + 1), BROWSER_FRAME_SIZE) == 0 ? 0 : -WM_EIO;
 }
+
+static const WmMethodCall g_browser_page_calls[] = { browser_page_write, browser_page_read, NULL, NULL, NULL, NULL };
 
 static void browser_store_make(BrowserStore* store, uint32_t index, uint32_t slots, uint32_t frames, uint32_t write_us,
                                uint32_t read_us, uint32_t priority)
@@ -843,11 +872,11 @@ static void browser_store_make(BrowserStore* store, uint32_t index, uint32_t slo
     store->priority = priority;
     store->store.part = &os_page_store;
     store->store.priority = priority;
-    store->store.context = store;
+    store->io.part = &os_page_io;
+    store->io.calls = g_browser_page_calls;
+    store->store.io = &store->io;
     store->store.slots = slots != 0U ? slots : BROWSER_PAGE_SLOTS;
     store->store.ram_frames = frames;
-    store->store.write = browser_page_write;
-    store->store.read = browser_page_read;
 }
 
 /* The chip's stores start empty at every start of the board; the kernel's list has them (browser_kernel_start). */
@@ -1615,7 +1644,7 @@ static int browser_kernel_start(int fresh)
     uint32_t index;
     int status;
 
-    parts[count++] = &wm_fast;
+    parts[count++] = &wm_loop_tape;
     parts[count++] = &wm_paging;
     parts[count++] = &wm_error_texts.part;
     parts[count++] = &hw_error_texts.part;
